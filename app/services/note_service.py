@@ -67,12 +67,14 @@ class NoteService:
 
     @staticmethod
     def _to_public(
-        note, author_name: str, author_avatar: str | None, like_count: int, comment_count: int
+        note, author_name: str, author_avatar: str | None, like_count: int, comment_count: int,
+        *, include_content: bool = False,
     ) -> PublicNoteOut:
         return PublicNoteOut(
             id=note.id,
             title=note.title,
             excerpt=NoteService._excerpt(note.content),
+            content=note.content if include_content else "",
             format=note.format,
             author_id=note.user_id,
             author_name=author_name,
@@ -119,4 +121,5 @@ class NoteService:
             author.avatar_url if author else None,
             comment_repo.count_likes(note_id),
             len(comment_repo.list_by_note(note_id)),
+            include_content=True,
         )

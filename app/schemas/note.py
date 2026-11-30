@@ -45,6 +45,8 @@ class PublicNoteOut(BaseModel):
     id: int
     title: str
     excerpt: str
+    # 详情接口返回完整内容；列表接口留空，避免广场卡片冗余传输正文
+    content: str = ""
     format: NoteFormat = "markdown"
     author_id: int
     author_name: str
