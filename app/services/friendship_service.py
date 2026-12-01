@@ -1,4 +1,6 @@
 """笔友业务逻辑层：存在性 / 归属 / 冲突校验在此抛出业务异常。"""
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
@@ -200,6 +202,20 @@ class FriendshipService:
             raise NotFoundError("笔友关系不存在")
         if me_id not in (friendship.requester_id, friendship.addressee_id):
             raise ForbiddenError("无权删除该笔友关系")
+
+        peer_id = self._peer_id(friendship, me_id)
+
+        # 1. 删除双方在此关系上的全部个人设置（标签 / 备注 / 置顶等）
+        self.settings_repo.delete_for_friendship(friendship.id)
+
+        # 2. 聊天记录：只保留最近一周（删除更早的），重新加回后仍能看到近期对话
+        low_id, high_id = sorted((me_id, peer_id))
+        conversation = self.chat_repo.get_by_pair(low_id, high_id)
+        if conversation is not None:
+            cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)
+            self.chat_repo.delete_messages_before(conversation.id, cutoff)
+
+        # 3. 最后删除笔友关系本身
         self.repo.delete(friendship)
 
     def search(self, me_id: int, q: str) -> list[FriendBrief]:

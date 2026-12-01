@@ -1,5 +1,7 @@
 """会话 / 消息数据访问层。commit / refresh 在本层完成。"""
-from sqlalchemy import func, or_, select, update
+from datetime import datetime
+
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models.chat import Conversation, Message
@@ -100,3 +102,13 @@ class ChatRepository:
         self.db.commit()
         self.db.refresh(message)
         return message
+
+    def delete_messages_before(self, conversation_id: int, cutoff: datetime) -> int:
+        """删除会话中早于 cutoff 的消息，返回删除条数（用于「删除笔友保留最近一周」）。"""
+        stmt = delete(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.created_at < cutoff,
+        )
+        result = self.db.execute(stmt)
+        self.db.commit()
+        return int(result.rowcount)
