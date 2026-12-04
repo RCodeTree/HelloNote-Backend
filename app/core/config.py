@@ -17,11 +17,13 @@ class Settings(BaseSettings):
     # 开发环境启动时若 users 表为空，自动播种演示账号
     seed_demo_user: bool = True
 
+    # 数据库连接串：真实凭据由 .env 提供，此处仅放占位符，不落任何可用的账号密码。
     database_url: str = (
-        "mysql+pymysql://root:123456@127.0.0.1:3306/hello_note?charset=utf8mb4"
+        "mysql+pymysql://DB_USER:DB_PASSWORD@DB_HOST:3306/hello_note?charset=utf8mb4"
     )
 
-    jwt_secret: str = "dev-only-change-me-in-production"
+    # JWT 签名密钥：生产必须由 .env 提供强随机值；留空表示未配置。
+    jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 1440
 

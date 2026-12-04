@@ -308,8 +308,25 @@ def _ensure_friend_settings_table() -> None:
         print(f"[startup] friend_settings 自愈建表 / 数据迁移跳过：{exc}")
 
 
+def _check_production_config() -> None:
+    """生产环境关键配置校验：弱密钥 / 占位值仅告警，不阻断启动（数据库可能尚未就绪）。"""
+    if settings.app_env != "production":
+        return
+    secret = settings.jwt_secret or ""
+    weak = (
+        not secret
+        or secret.startswith("dev-only")
+        or "CHANGE" in secret
+        or "<" in secret
+    )
+    if weak:
+        print("[startup] 警告：生产环境 JWT_SECRET 未设置为强随机值！请检查 .env")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # 生产环境先校验关键配置（仅告警，不阻断）
+    _check_production_config()
     # 先保证 V3 活跃度表、V4 users.bio 列、V5 社交新表、V6/V7 好友设置列、friend_settings 个人设置表及其迁移数据存在（幂等），再播种
     _ensure_activity_schema()
     _ensure_bio_column()
