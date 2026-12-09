@@ -23,7 +23,7 @@ def list_notes(
     user: User = Depends(get_current_user),
 ) -> list[NoteOut]:
     service = NoteService(db)
-    notes = service.list(user.id, limit=limit, offset=offset, search=search, tag_id=tag_id)
+    notes = service.list_notes(user.id, limit=limit, offset=offset, search=search, tag_id=tag_id)
     total = service.count(user.id, search=search, tag_id=tag_id)
     response.headers["X-Total-Count"] = str(total)
     return notes

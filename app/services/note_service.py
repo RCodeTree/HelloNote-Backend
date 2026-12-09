@@ -2,6 +2,7 @@
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import NotFoundError
+from app.models.note import Note
 from app.models.user import User
 from app.repositories.note_repository import NoteRepository
 from app.schemas.note import NoteCreate, NoteUpdate, PublicNoteOut, TagPublic
@@ -11,7 +12,7 @@ class NoteService:
     def __init__(self, db: Session) -> None:
         self.repo = NoteRepository(db)
 
-    def list(
+    def list_notes(
         self,
         user_id: int,
         *,
@@ -19,7 +20,7 @@ class NoteService:
         offset: int = 0,
         search: str | None = None,
         tag_id: int | None = None,
-    ) -> list:
+    ) -> list[Note]:
         return self.repo.list_notes(
             user_id, limit=limit, offset=offset, search=search, tag_id=tag_id
         )
