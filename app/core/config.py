@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     # 数据库连接串：真实凭据由 .env 提供，此处仅放占位符，不落任何可用的账号密码。
     database_url: str = (
-        "mysql+pymysql://DB_USER:DB_PASSWORD@DB_HOST:3306/hello_note?charset=utf8mb4"
+        f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_DATABASE}?charset={DB_CHARSET}"
     )
 
     # JWT 签名密钥：生产必须由 .env 提供强随机值；留空表示未配置。
