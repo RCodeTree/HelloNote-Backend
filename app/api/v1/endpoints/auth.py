@@ -1,10 +1,9 @@
 """认证路由：注册、登录、登出、获取当前用户。"""
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.activity_time import business_now
 from app.core.exceptions import UnauthorizedError
 from app.core.security import create_access_token
 from app.db.database import get_db
@@ -26,8 +25,8 @@ def login(data: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
     user = AuthService(db).authenticate(data.account, data.password)
     if user is None:
         raise UnauthorizedError("用户名/邮箱或密码错误")
-    # 登录即标记在线：写入 naive UTC，与 deps._touch_last_active 格式一致
-    user.last_active_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    # 登录即标记在线：写入业务本地时间，与 deps._touch_last_active 及 MySQL 时间口径一致
+    user.last_active_at = business_now()
     db.commit()
     token = create_access_token(user.id)
     return TokenResponse(access_token=token, user=UserPublic.model_validate(user))

@@ -1,10 +1,11 @@
 """路由依赖：从 Bearer Token 解析当前登录用户。"""
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.activity_time import business_now
 from app.core.exceptions import UnauthorizedError
 from app.core.security import decode_access_token
 from app.db.database import get_db
@@ -19,7 +20,7 @@ ACTIVE_THROTTLE = timedelta(seconds=60)
 
 def _touch_last_active(user: User, db: Session) -> None:
     """节流刷新用户最后活跃时间，支撑笔友在线状态展示。"""
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = business_now()
     last = user.last_active_at
     if last is not None and (now - last) < ACTIVE_THROTTLE:
         return

@@ -16,3 +16,12 @@ def _biz_timezone() -> timezone:
 def business_today() -> date:
     """当前业务日（DATE，不含时分秒）。"""
     return datetime.now(_biz_timezone()).date()
+
+
+def business_now() -> datetime:
+    """当前业务时间（naive datetime，与 MySQL DATETIME / CURRENT_TIMESTAMP 同口径）。
+
+    MySQL 服务器按本地时区（UTC+8）写入 CURRENT_TIMESTAMP，因此 Python 侧写入
+    DATETIME 列时必须去掉 tzinfo，否则会与 created_at / updated_at 相差 8 小时。
+    """
+    return datetime.now(_biz_timezone()).replace(tzinfo=None)

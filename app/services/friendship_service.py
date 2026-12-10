@@ -1,8 +1,9 @@
 """笔友业务逻辑层：存在性 / 归属 / 冲突校验在此抛出业务异常。"""
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+from app.core.activity_time import business_now
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.models.friend_setting import FriendSetting
 from app.models.friendship import Friendship
@@ -212,7 +213,7 @@ class FriendshipService:
         low_id, high_id = sorted((me_id, peer_id))
         conversation = self.chat_repo.get_by_pair(low_id, high_id)
         if conversation is not None:
-            cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)
+            cutoff = business_now() - timedelta(days=7)
             self.chat_repo.delete_messages_before(conversation.id, cutoff)
 
         # 3. 最后删除笔友关系本身
