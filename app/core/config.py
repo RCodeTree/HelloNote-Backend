@@ -17,10 +17,23 @@ class Settings(BaseSettings):
     # 开发环境启动时若 users 表为空，自动播种演示账号
     seed_demo_user: bool = True
 
-    # 数据库连接串：真实凭据由 .env 提供，此处仅放占位符，不落任何可用的账号密码。
-    database_url: str = (
-        f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_DATABASE}?charset={DB_CHARSET}"
-    )
+    # 数据库连接参数：由 .env 中的 DB_USER / DB_PASSWORD / DB_HOST / DB_PORT / DB_DATABASE / DB_CHARSET 提供
+    # 当 服务器 / .env 中未提供时，取默认值
+    db_user: str = "root"
+    db_password: str = ""
+    db_host: str = "localhost"
+    db_port: int = 3306
+    db_database: str = "hello_note"
+    db_charset: str = "utf8mb4"
+
+    # 由上述字段拼装的数据库连接串
+    @property
+    def database_url(self) -> str:
+        return (
+            f"mysql+pymysql://{self.db_user}:{self.db_password}"
+            f"@{self.db_host}:{self.db_port}/{self.db_database}"
+            f"?charset={self.db_charset}"
+        )
 
     # JWT 签名密钥：生产必须由 .env 提供强随机值；留空表示未配置。
     jwt_secret: str = ""
@@ -31,7 +44,8 @@ class Settings(BaseSettings):
     # 使用固定偏移而非 IANA 时区名，避免跨平台（尤其 Windows 无 tzdata）依赖。
     activity_utc_offset_hours: int = 8
 
-    cors_origins: str = f"{CORS_ORIGINS}"
+    # 跨域来源：由 .env 中的 CORS_ORIGINS 提供，多个来源用逗号分隔
+    cors_origins: str = ""
 
     # 头像上传：本地存储根目录（相对进程工作目录）与单文件体积上限（2MB）
     upload_dir: str = "uploads"
