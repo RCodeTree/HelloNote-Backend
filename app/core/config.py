@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # 使用固定偏移而非 IANA 时区名，避免跨平台（尤其 Windows 无 tzdata）依赖。
     activity_utc_offset_hours: int = 8
 
-    cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+    cors_origins: str = f"{CORS_ORIGINS}"
 
     # 头像上传：本地存储根目录（相对进程工作目录）与单文件体积上限（2MB）
     upload_dir: str = "uploads"
