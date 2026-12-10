@@ -14,14 +14,12 @@ class Conversation(Base):
     __tablename__ = "conversations"
 
     id: Mapped[int] = mapped_column(UnsignedBigInt, primary_key=True, autoincrement=True)
-    user_a_id: Mapped[int] = mapped_column(
+    user_low_id: Mapped[int] = mapped_column(
         UnsignedBigInt, ForeignKey("users.id"), nullable=False, index=True
     )
-    user_b_id: Mapped[int] = mapped_column(
+    user_high_id: Mapped[int] = mapped_column(
         UnsignedBigInt, ForeignKey("users.id"), nullable=False, index=True
     )
-    user_low_id: Mapped[int] = mapped_column(UnsignedBigInt, nullable=False, index=True)
-    user_high_id: Mapped[int] = mapped_column(UnsignedBigInt, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )

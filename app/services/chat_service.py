@@ -18,9 +18,9 @@ class ChatService:
     @staticmethod
     def _peer_id(conversation: Conversation, me_id: int) -> int:
         return (
-            conversation.user_b_id
-            if conversation.user_a_id == me_id
-            else conversation.user_a_id
+            conversation.user_high_id
+            if conversation.user_low_id == me_id
+            else conversation.user_low_id
         )
 
     def _to_conversation_out(
@@ -45,7 +45,7 @@ class ChatService:
 
     @staticmethod
     def _require_participant(conversation: Conversation, me_id: int) -> None:
-        if me_id not in (conversation.user_a_id, conversation.user_b_id):
+        if me_id not in (conversation.user_low_id, conversation.user_high_id):
             raise ForbiddenError("无权访问该会话")
 
     def list_conversations(self, me_id: int) -> list[ConversationOut]:

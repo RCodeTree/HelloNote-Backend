@@ -26,8 +26,8 @@ class ChatRepository:
             select(Conversation)
             .where(
                 or_(
-                    Conversation.user_a_id == user_id,
-                    Conversation.user_b_id == user_id,
+                    Conversation.user_low_id == user_id,
+                    Conversation.user_high_id == user_id,
                 )
             )
             .order_by(Conversation.updated_at.desc())
@@ -36,8 +36,6 @@ class ChatRepository:
 
     def create_conversation(self, low_id: int, high_id: int) -> Conversation:
         conversation = Conversation(
-            user_a_id=low_id,
-            user_b_id=high_id,
             user_low_id=low_id,
             user_high_id=high_id,
         )
