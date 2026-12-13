@@ -99,7 +99,7 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 ## 日志输出
 
 - 记录格式：`[日志级别]日期时间 - 业务模块 - 业务type - 错误摘要`，例如 `[INFO]2026-12-13 10:00:00 - app.access - http_access - req=8f3c... method=GET path=/api/v1/health status=200 duration=1.2ms client=127.0.0.1`。
-- 文件位置：`LOG_DIR/LOG_FILE`。本地默认 `logs/hellonote.log`；容器内默认 `/HelloNote-Backend/logs/hellonote.log`，Dockerfile 已声明该目录为卷，部署时把它挂到宿主机即可持久保存。
+- 文件位置：`LOG_DIR/LOG_FILE`。本地默认 `logs/hellonote.log`；容器内默认 `/HelloNote-Backend/logs/hellonote.log`。卷由 `docker-compose.yaml` 统一管理，例如将 `/HelloNote/data/logs/hellonote-backend` 挂载到 `/HelloNote-Backend/logs` 即可持久保存。
 - 轮转：单文件达到 `LOG_MAX_BYTES` 后依次生成 `hellonote.log.1` … `hellonote.log.N`，最多保留 `LOG_BACKUP_COUNT` 个历史文件。
 - 请求关联 ID：每个响应头都会返回 `X-Request-ID`，日志摘要含 `req=...`，可用它串联 Access 日志、业务日志与异常堆栈。客户端传入的 `X-Request-ID` 会保留（仅保留字母数字、`.`、`_`、`-`，最长 64 位）。
 - 业务 type：`http_access`（请求）、`business_error`（业务异常）、`unhandled_exception`（未捕获异常）、`startup_check`（启动自愈告警）、`lifecycle`（启动/关闭）；未显式声明的第三方日志为 `-`。
