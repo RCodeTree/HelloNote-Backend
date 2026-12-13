@@ -21,3 +21,6 @@ venv/
 
 # 用户上传的头像等本地文件（upload_dir 默认 "uploads"，相对进程工作目录）
 uploads/
+
+# 运行日志（LOG_DIR 默认 "logs"，服务器挂载卷保存，不纳入版本控制）
+logs/

@@ -11,6 +11,12 @@ from sqlalchemy import text
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import AppError
+from app.core.log_config import (
+    RequestLoggingMiddleware,
+    configure_logging,
+    get_logger,
+    request_id_var,
+)
 from app.core.security import hash_password
 from app.db.database import SessionLocal, engine
 from app.models import (  # noqa: F401  确保 ORM 映射与关联表注册
@@ -32,6 +38,15 @@ from app.repositories.notification_repo import NotificationRepository
 from app.repositories.user_repository import UserRepository
 
 settings = get_settings()
+# 模块导入时先配置一次，保证启动期日志也落盘；lifespan 中再配置一次，
+# 以覆盖 Uvicorn 自身对 loggers 的初始化（重复配置不会叠加 handler）。
+configure_logging(settings)
+logger = get_logger(__name__)
+
+
+def log_startup_warning(message: str) -> None:
+    """启动期自愈/配置告警统一带上业务 type，便于按 event 过滤。"""
+    logger.warning(message, extra={"event": "startup_check"})
 
 
 def _ensure_activity_schema() -> None:
@@ -44,7 +59,7 @@ def _ensure_activity_schema() -> None:
     try:
         UserActivity.__table__.create(bind=engine, checkfirst=True)
     except Exception as exc:  # noqa: BLE001 - 数据库暂未就绪时不阻断应用启动
-        print(f"[startup] user_activity 自愈建表跳过：{exc}")
+        log_startup_warning(f"[startup] user_activity 自愈建表跳过：{exc}")
 
 
 def _ensure_social_schema() -> None:
@@ -59,7 +74,7 @@ def _ensure_social_schema() -> None:
         try:
             model.__table__.create(bind=engine, checkfirst=True)
         except Exception as exc:  # noqa: BLE001 - 数据库暂未就绪时不阻断应用启动
-            print(f"[startup] {model.__tablename__} 自愈建表跳过：{exc}")
+            log_startup_warning(f"[startup] {model.__tablename__} 自愈建表跳过：{exc}")
 
 
 def _ensure_bio_column() -> None:
@@ -86,7 +101,7 @@ def _ensure_bio_column() -> None:
                     )
                 )
     except Exception as exc:  # noqa: BLE001 - 数据库暂未就绪时不阻断应用启动
-        print(f"[startup] users.bio 自愈加列跳过：{exc}")
+        log_startup_warning(f"[startup] users.bio 自愈加列跳过：{exc}")
 
 
 def _ensure_note_public_column() -> None:
@@ -108,7 +123,7 @@ def _ensure_note_public_column() -> None:
                     )
                 )
     except Exception as exc:  # noqa: BLE001 - 数据库暂未就绪时不阻断应用启动
-        print(f"[startup] notes.is_public 自愈加列跳过：{exc}")
+        log_startup_warning(f"[startup] notes.is_public 自愈加列跳过：{exc}")
 
 
 def _ensure_user_last_active_column() -> None:
@@ -130,7 +145,7 @@ def _ensure_user_last_active_column() -> None:
                     )
                 )
     except Exception as exc:  # noqa: BLE001 - 数据库暂未就绪时不阻断应用启动
-        print(f"[startup] users.last_active_at 自愈加列跳过：{exc}")
+        log_startup_warning(f"[startup] users.last_active_at 自愈加列跳过：{exc}")
 
 
 def _ensure_friendship_columns() -> None:
@@ -161,7 +176,7 @@ def _ensure_friendship_columns() -> None:
                 if not exists:
                     conn.execute(text(f"ALTER TABLE friendships ADD COLUMN {name} {ddl}"))
     except Exception as exc:  # noqa: BLE001 - 数据库暂未就绪时不阻断应用启动
-        print(f"[startup] friendships 设置列自愈加列跳过：{exc}")
+        log_startup_warning(f"[startup] friendships 设置列自愈加列跳过：{exc}")
 
 
 def _ensure_friend_settings_table() -> None:
@@ -305,7 +320,7 @@ def _ensure_friend_settings_table() -> None:
                         },
                     )
     except Exception as exc:  # noqa: BLE001 - 数据库暂未就绪时不阻断应用启动
-        print(f"[startup] friend_settings 自愈建表 / 数据迁移跳过：{exc}")
+        log_startup_warning(f"[startup] friend_settings 自愈建表 / 数据迁移跳过：{exc}")
 
 
 def _check_production_config() -> None:
@@ -320,11 +335,20 @@ def _check_production_config() -> None:
         or "<" in secret
     )
     if weak:
-        print("[startup] 警告：生产环境 JWT_SECRET 未设置为强随机值！请检查 .env")
+        log_startup_warning("[startup] 警告：生产环境 JWT_SECRET 未设置为强随机值！请检查 .env")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Uvicorn 会在服务启动阶段重置自己的 loggers，这里再配置一次以覆盖它。
+    configure_logging(settings)
+    logger.info(
+        "startup app=%s env=%s log_level=%s",
+        settings.app_name,
+        settings.app_env,
+        settings.log_level,
+        extra={"event": "lifecycle"},
+    )
     # 生产环境先校验关键配置（仅告警，不阻断）
     _check_production_config()
     # 先保证 V3 活跃度表、V4 users.bio 列、V5 社交新表、V6/V7 好友设置列、friend_settings 个人设置表及其迁移数据存在（幂等），再播种
@@ -338,7 +362,11 @@ async def lifespan(app: FastAPI):
     # 开发环境：users 表为空时播种演示账号，便于直接登录体验
     if settings.seed_demo_user and settings.app_env != "production":
         _seed_demo_user()
-    yield
+    logger.info("startup complete", extra={"event": "lifecycle"})
+    try:
+        yield
+    finally:
+        logger.info("shutdown", extra={"event": "lifecycle"})
 
 
 def _seed_demo_user() -> None:
@@ -392,7 +420,7 @@ def _seed_demo_user() -> None:
                 user.id, "欢迎使用 Hello!Note，开始记录你的想法"
             )
         except Exception as exc:  # noqa: BLE001 - 通知种子失败不阻断启动
-            print(f"[startup] 系统通知种子跳过：{exc}")
+            log_startup_warning(f"[startup] 系统通知种子跳过：{exc}")
     finally:
         db.close()
 
@@ -406,6 +434,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# 后添加的中间件位于最外层：即使 CORS 预检或异常提前返回，也能带上 X-Request-ID。
+app.add_middleware(RequestLoggingMiddleware, enabled=settings.log_access)
 
 app.include_router(api_router)
 
@@ -418,11 +448,34 @@ app.mount("/uploads", StaticFiles(directory=upload_root), name="uploads")
 
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+    log = logger.info if exc.status_code < 500 else logger.warning
+    log(
+        "req=%s status=%s detail=%s method=%s path=%s",
+        request_id_var.get(),
+        exc.status_code,
+        exc.detail,
+        request.method,
+        request.url.path,
+        extra={"event": "business_error"},
+    )
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
-
-
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    # 堆栈写入日志文件；响应只给通用文案，避免把内部实现暴露给客户端。
+    logger.error(
+        "req=%s unhandled exception method=%s path=%s",
+        request_id_var.get(),
+        request.method,
+        request.url.path,
+        exc_info=exc,
+        extra={"event": "unhandled_exception"},
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "服务器内部错误，请稍后重试"},
+    )
 
 
 

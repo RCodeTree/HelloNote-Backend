@@ -51,6 +51,16 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     avatar_max_bytes: int = 2 * 1024 * 1024
 
+    # 日志输出：控制台 + 按大小轮转文件，服务器运维可通过 LOG_* 调整级别与保留策略。
+    log_level: str = "INFO"
+    log_dir: str = "logs"
+    log_file: str = "hellonote.log"
+    log_max_bytes: int = 10 * 1024 * 1024
+    log_backup_count: int = 7
+    log_to_console: bool = True
+    log_to_file: bool = True
+    log_access: bool = True
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
