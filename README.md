@@ -16,7 +16,7 @@ Hello!Note 的后端服务，基于 FastAPI 构建，采用 `api / core / db / m
 ```text
 HelloNote-Backend/
 ├── app/
-│   ├── main.py                  # 唯一入口：应用装配、CORS、异常处理、启动自愈与演示数据
+│   ├── main.py                  # 唯一入口：应用装配、CORS、日志与异常处理
 │   ├── api/
 │   │   ├── deps.py              # Bearer 鉴权依赖与 last_active_at 节流刷新
 │   │   └── v1/                  # v1 路由聚合与 endpoints/
@@ -73,7 +73,6 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 | --- | --- | --- |
 | `APP_NAME` | 应用名 | `Hello!Note API` |
 | `APP_ENV` | 环境标识，生产设为 `production` | `production` |
-| `SEED_DEMO_USER` | 开发环境是否播种演示数据，生产必须为 `false` | `false` |
 | `DB_USER` / `DB_PASSWORD` | 数据库账号与密码 | 由 `.env` 提供 |
 | `DB_HOST` / `DB_PORT` | 数据库地址与端口 | `HelloNote-Database:3306` |
 | `DB_DATABASE` / `DB_CHARSET` | 库名与字符集 | `hello_note` / `utf8mb4` |
@@ -102,13 +101,79 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 - 文件位置：`LOG_DIR/LOG_FILE`。本地默认 `logs/hellonote.log`；容器内默认 `/HelloNote-Backend/logs/hellonote.log`。卷由 `docker-compose.yaml` 统一管理，例如将 `/HelloNote/data/logs/hellonote-backend` 挂载到 `/HelloNote-Backend/logs` 即可持久保存。
 - 轮转：单文件达到 `LOG_MAX_BYTES` 后依次生成 `hellonote.log.1` … `hellonote.log.N`，最多保留 `LOG_BACKUP_COUNT` 个历史文件。
 - 请求关联 ID：每个响应头都会返回 `X-Request-ID`，日志摘要含 `req=...`，可用它串联 Access 日志、业务日志与异常堆栈。客户端传入的 `X-Request-ID` 会保留（仅保留字母数字、`.`、`_`、`-`，最长 64 位）。
-- 业务 type：`http_access`（请求）、`business_error`（业务异常）、`unhandled_exception`（未捕获异常）、`startup_check`（启动自愈告警）、`lifecycle`（启动/关闭）；未显式声明的第三方日志为 `-`。
+- 业务 type：`http_access`（请求）、`business_error`（业务异常）、`unhandled_exception`（未捕获异常）、`startup_check`（启动配置告警）、`lifecycle`（启动/关闭）；未显式声明的第三方日志为 `-`。
 - 未捕获异常：完整堆栈写入日志文件，客户端只收到通用文案 `{"detail":"服务器内部错误，请稍后重试"}`，避免内部实现泄露。
 - Uvicorn 自带的 access 日志已关闭，统一由应用输出一条带 `request_id` 的请求日志，避免重复。
 - SQL 语句默认不记录（`sqlalchemy.engine` 固定 `WARNING`），避免日志膨胀与敏感数据落盘。
 
 > 本地若直接复用仓库中的生产 `.env` 调试，可用环境变量临时覆盖容器内路径，例如：
 > `LOG_DIR=logs uv run uvicorn app.main:app --reload`。环境变量优先级高于 `.env`。
+
+## 开发期演示数据示例
+
+启动流程不再自动播种 demo 账号或演示笔记。开发环境需要登录体验时，可把下面代码保存为 `scripts/dev_seed.py`，手动执行一次；生产环境会因 `APP_ENV` 校验直接拒绝写入。
+
+```python
+# scripts/dev_seed.py —— 仅开发环境手动运行，不进入应用启动流程
+from app.core.config import get_settings
+from app.core.security import hash_password
+from app.db.database import SessionLocal
+from app.models import Note, Tag, note_tags
+from app.repositories.note_repository import NoteRepository
+from app.repositories.user_repository import UserRepository
+
+
+def seed_demo() -> None:
+    settings = get_settings()
+    if settings.app_env != "development":
+        raise RuntimeError("演示数据只允许写入 development 环境")
+
+    db = SessionLocal()
+    try:
+        users = UserRepository(db)
+        user = users.get_by_username("demo")
+        if user is None:
+            user = users.create(
+                username="demo",
+                display_name="演示用户",
+                email="demo@hellonote.app",
+                password_hash=hash_password("demo1234"),
+            )
+
+        # 已有笔记则视为已播种，重复运行不会追加脏数据
+        if NoteRepository(db).count_by_user(user.id):
+            return
+
+        tag = Tag(user_id=user.id, name="灵感", color="#9A8052")
+        db.add(tag)
+        db.flush()
+
+        note = Note(
+            user_id=user.id,
+            title="第一篇笔记",
+            content="这是开发演示数据。",
+            is_pinned=True,
+        )
+        db.add(note)
+        db.flush()
+
+        db.execute(note_tags.insert().values(note_id=note.id, tag_id=tag.id))
+        db.commit()
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    seed_demo()
+```
+
+运行：
+
+```bash
+uv run python scripts/dev_seed.py
+```
+
+执行后才可以使用 `demo / demo1234` 登录；`test_main.http` 中的演示账号请求也依赖这一步。
 
 ## API 分组
 
@@ -135,7 +200,7 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 
 ## 数据库结构
 
-建库与迁移脚本在 [`../sql/v1`](../sql/v1) 目录。全新库直接执行 `init.sql`；已有库按版本顺序执行 `v1` 到 `v12` 的升级段。应用启动时还有一层防御性自愈（`app/main.py` 中的 `_ensure_*` 函数），覆盖 V3～V11 的多数结构变更，**不覆盖 V12 的 `users.role` 列**，该列仍需通过 SQL 脚本落地。
+建库与迁移脚本在 [`../sql/v1`](../sql/v1) 目录。全新库直接执行 `init.sql`；已有库按版本顺序执行 `v1` 到 `v12` 的升级段。应用启动流程不再执行任何自愈建表 / 加列逻辑，部署前必须确认目标库已跑完对应版本的 SQL 迁移，包括 V12 的 `users.role` 列。
 
 ## 测试
 

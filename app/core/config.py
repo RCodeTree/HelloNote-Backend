@@ -14,8 +14,6 @@ class Settings(BaseSettings):
 
     app_name: str = "Hello!Note API"
     app_env: str = "development"
-    # 开发环境启动时若 users 表为空，自动播种演示账号
-    seed_demo_user: bool = True
 
     # 数据库连接参数：由 .env 中的 DB_USER / DB_PASSWORD / DB_HOST / DB_PORT / DB_DATABASE / DB_CHARSET 提供
     # 当 服务器 / .env 中未提供时，取默认值

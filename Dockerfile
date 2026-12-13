@@ -20,7 +20,7 @@ ENV PATH=/HelloNote-Backend/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# 应用配置（DATABASE_URL / JWT_SECRET / APP_ENV / SEED_DEMO_USER / UPLOAD_DIR 等）
+# 应用配置（APP_ENV / DB_* / JWT_SECRET / CORS_ORIGINS / UPLOAD_DIR / LOG_* 等）
 # 一律从 .env 读取：.env 不进 Git，但需进入构建上下文，由 COPY . . 放到工作目录。
 # UPLOAD_DIR 建议设为 /data/uploads，以匹配下方数据卷、避免容器重建丢文件。
 # RUN mkdir -p /HelloNote-Backend/data/uploads
